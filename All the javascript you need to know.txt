@@ -1,0 +1,558 @@
+// All the javascript you need to know (almost)
+// Source: https://code.earthengine.google.com/?accept_repo=users/gorelick/EE101-B
+
+var variable = 1;
+
+var string = 'Hello, World!';
+
+var list = [1.23, 8, -3, 'Hello, World!'];
+print(list[3]);
+
+var dictionary = {
+  a: 'Hello',
+  b: 10,
+  c: 0.1343,
+  d: list
+};
+
+print(dictionary.b);
+
+print(number, string, list, dictionary);
+
+// Load an image.
+var image = ee.Image('LANDSAT/LC08/C02/T1_L2/LC08_202024_20240519');
+
+// Center the map on the image.
+Map.centerObject(image, 7);
+
+// Display the image.
+Map.addLayer(image);
+
+/* TO DO:
+
+1. Inspect the LANDSAT/LC08/C02/T1_L2 metadata
+
+2. Check the "visualization parameters" of the layer in the map. 
+Try out different ranges and gamma values.
+ - The range determines which pixel values are displayed as the darkest and brightest colours.
+ - Gamma adjusts the brightness of intermediate values without changing these endpoints.
+More on visualisation choices: https://developers.google.com/earth-engine/guides/image_visualization
+
+3. Browse the Earth Engine Data Catalog and load another image
+that you find interesting. */
+
+// Load an image.
+var image = ee.Image('LANDSAT/LC08/C02/T1_L2/LC08_202024_20240519');
+
+// Define visualization parameters in an object.
+var vizParams = {bands: ['SR_B5', 'SR_B4', 'SR_B3'], min: 9000, max: 30000, gamma: 2};
+
+// More on visualisation choices: https://developers.google.com/earth-engine/guides/image_visualization
+
+// Center the map on the image and display.
+Map.centerObject(image, 7);
+Map.addLayer(image, vizParams, 'Landsat 8 false color');
+
+/* TO DO:
+
+1. Change bands to display a true color composite
+
+2. Change bands to display a short-wave infrared color composite
+*/
+
+// Point in Madrid: 
+var point = ee.Geometry.Point(-3.70, 40.41);
+
+// Select dates:
+var start = ee.Date('2021-06-01');
+var finish = ee.Date('2021-10-01');
+
+// Filter images
+var filteredCollection = ee.ImageCollection('LANDSAT/LC08/C02/T1_L2')
+  .filterBounds(point)
+  .filterDate(start, finish)
+  .sort('CLOUD_COVER', true);
+  
+var first = filteredCollection.first();
+
+print(first);
+
+// Display:
+var vizParams = {bands: ['SR_B4', 'SR_B3', 'SR_B2'], min: 9000, max: 30000, gamma: 2};
+Map.centerObject(first, 9);
+Map.addLayer(first, vizParams, 'Landsat 8 natural color');
+
+/* TO DO: 
+
+1. Use the inspector to repeat this exercise in London
+
+2. Add a marker to the map, and set it in London. 
+Then, import your geometry to your script. */
+
+// Set a point (in this case, Madrid, Spain)
+var point = ee.Geometry.Point(-3.70, 40.41);
+
+
+// Load a Landsat image from the summer of 1990.
+// What criteria are we using to select that image?
+var Landsat_1990 = ee.ImageCollection("LANDSAT/LT05/C02/T1_L2")
+  .filterBounds(point)
+  .filterDate(ee.Date('1990-06-01'), ee.Date('1990-10-01'))
+  .sort('CLOUD_COVER', true)
+  .first();
+
+// Load a Landsat image from the summer of 2010.
+var Landsat_2010 = ee.ImageCollection("LANDSAT/LT05/C02/T1_L2")
+  .filterBounds(point)
+  .filterDate(ee.Date('2010-06-01'), ee.Date('2010-10-01'))
+  .sort('CLOUD_COVER', true)
+  .first();
+
+// Convert the optical bands to surface reflectance.
+Landsat_1990 = Landsat_1990.select('SR_B.*').multiply(0.0000275).subtract(0.2);
+Landsat_2010 = Landsat_2010.select('SR_B.*').multiply(0.0000275).subtract(0.2);
+
+// Compute NDVI index
+// Read more about NDVI index: https://www.usgs.gov/landsat-missions/landsat-normalized-difference-vegetation-index
+var ndvi1990 = Landsat_1990.normalizedDifference(['SR_B4', 'SR_B3']).rename('NDVI_1990');
+
+var ndvi2010 = Landsat_2010.normalizedDifference(['SR_B4', 'SR_B3']).rename('NDVI_2010');
+
+// For more flexible map algebra, GEE provides the expression() method.
+// See the example under Scripts > Examples > Image Collection > Expression Map.
+
+// Compute the difference in NDVI between years.
+var ndviDifference = ndvi2010.subtract(ndvi1990).rename('NDVI_diff');
+
+print(ndviDifference);
+
+// Define visualization parameters for the NDVI difference.
+var ndviDiffVizParams = {
+  min: -0.5,
+  max: 0.5,
+  palette: ['red', 'white', 'green']  // Red for decrease, white for no change, green for increase
+};
+
+
+// Center the map on Madrid and add the NDVI layers.
+Map.setCenter(-3.70, 40.41, 9);
+Map.addLayer(ndviDifference, ndviDiffVizParams, 'NDVI Difference 1990-2010');
+Map.addLayer(ndvi1990, {min: -1, max: 1, palette: ['blue', 'white', 'green']}, 'NDVI_1990');
+Map.addLayer(ndvi2010, {min: -1, max: 1, palette: ['blue', 'white', 'green']}, 'NDVI_2010');
+
+
+
+// We can also generate a histogram of the pixel values.
+// We compute this analysis in a 5km buffer around the point.
+// Otherwise, we would need to include a maxPixels option in the histogramchange
+
+var buffer = point.buffer(5000);  // 5-km buffer around the point
+Map.addLayer(buffer, {color: 'blue'}, 'Buffer');
+
+
+// Generate histogram of changes
+var histogramchange = ui.Chart.image.histogram({
+  image: ndviDifference, 
+  region: buffer, 
+  scale: 30
+  })
+  .setOptions({
+    title: 'NDVI difference Histogram',
+    hAxis: {title: 'NDVI'},
+    vAxis: {title: 'Frequency'},
+    series: {0: {color: 'red'}}
+  });
+
+print(histogramchange);
+
+/* TO DO:
+
+ Download the NDVI chart as a csv
+
+ Check the histogram of changes for the whole image: 
+  - Comment out the region line
+  - Add a maxPixels option:  maxPixels: 1e8
+*/
+
+// Function to calculate NDVI for two selected years and map the difference.
+
+var calculateNDVIDifference = function(point, year1, year2) {
+  // Convert years to date ranges for summer (June to October).
+  var startDate1 = ee.Date(year1 + '-06-01');
+  var endDate1 = ee.Date(year1 + '-10-01');
+  var startDate2 = ee.Date(year2 + '-06-01');
+  var endDate2 = ee.Date(year2 + '-10-01');
+  
+  // Load and filter the Landsat images for each year.
+  var image1 = ee.ImageCollection("LANDSAT/LT05/C02/T1_L2")
+    .filterBounds(point)
+    .filterDate(startDate1, endDate1)
+    .sort('CLOUD_COVER', true)
+    .first();
+    
+  var image2 = ee.ImageCollection("LANDSAT/LT05/C02/T1_L2")
+    .filterBounds(point)
+    .filterDate(startDate2, endDate2)
+    .sort('CLOUD_COVER', true)
+    .first();
+    
+  // Convert the optical bands to surface reflectance.
+  image1 = image1.select('SR_B.*').multiply(0.0000275).subtract(0.2);
+  image2 = image2.select('SR_B.*').multiply(0.0000275).subtract(0.2);  
+  
+  // Calculate NDVI for each year.
+  var ndvi1 = image1.normalizedDifference(['SR_B4', 'SR_B3']).rename('NDVI_' + year1);
+  var ndvi2 = image2.normalizedDifference(['SR_B4', 'SR_B3']).rename('NDVI_' + year2);
+  
+  // Compute NDVI difference.
+  var ndviDifference = ndvi2.subtract(ndvi1).rename('NDVI Difference');
+  
+  // Define visualization parameters.
+  var ndviDiffVizParams = {
+    min: -0.5,
+    max: 0.5,
+    palette: ['red', 'white', 'green']  
+  };
+  
+  // Center the map and display the NDVI difference.
+  Map.centerObject(point, 9);
+  Map.addLayer(ndviDifference, ndviDiffVizParams, 'NDVI Difference ' + year1 + '-' + year2);
+  
+  // Display individual NDVI layers for each year.
+  Map.addLayer(ndvi1, {min: -1, max: 1, palette: ['blue', 'white', 'green']}, 'NDVI ' + year1);
+  Map.addLayer(ndvi2, {min: -1, max: 1, palette: ['blue', 'white', 'green']}, 'NDVI ' + year2);
+  
+  // Return the NDVI difference image (if needed for further processing).
+  return ndviDifference;
+};
+
+// Point in Madrid.
+var point = ee.Geometry.Point(-3.70, 40.41);
+
+// Call the function for the years 1990 and 2010.
+var ndviDiff = calculateNDVIDifference(point, 1990, 2010);
+
+
+/* TO DO:
+
+ Select another point and/or different years: has the NDVI changed more or less 
+ than in this example? */
+
+
+// We can use MAP image collections to perform the same function in different images.
+//    We will use it here to compute the NDVI in all Landsat images during the summer of 2014
+//    around Madrid, Spain
+
+// We can use REDUCE to compute a function using all images in a collection.
+//    We will use it here to compute a maximum NDVI image
+
+var point = ee.Geometry.Point(-3.70, 40.41);
+
+// This function gets NDVI from Landsat 8 imagery.
+var addNDVI = function(image) {
+  // Convert the optical bands to surface reflectance.
+  var reflectance = image.select('SR_B.*').multiply(0.0000275).subtract(0.2);
+
+  // Calculate NDVI and add it as a new band to the original image.
+  return image.addBands(reflectance.normalizedDifference(['SR_B5', 'SR_B4']).rename('NDVI'));
+};
+
+// Load the Landsat 8 data, filter by location and date.
+var collection = ee.ImageCollection('LANDSAT/LC08/C02/T1_L2')
+  .filterBounds(point)
+  .filterDate('2014-06-01', '2014-10-01');
+
+// Map the function over the collection.
+var ndviCollection = collection.map(addNDVI);
+
+// Check how collection and ndviCollection are different
+print(collection);
+print(ndviCollection);
+
+Map.addLayer(ndviCollection.select("NDVI"));
+
+// TO DO: 
+
+// With the inspector, investigate how ndvi has changed 
+// in this period in the point you select
+
+
+// Generate a chart of NDVI over time: 
+print(ui.Chart.image.series({
+  imageCollection: ndviCollection.select('NDVI'), 
+  region: point, 
+  reducer: ee.Reducer.mean(), 
+  scale: 30
+  }));
+
+
+// We can also compute an image where each pixel's value is the maximum NDVI 
+// observed for that pixel across the date range (June to October 2014).
+// This is useful for identifying peak vegetation within the specified period.
+var maxNDVI = ndviCollection.select("NDVI").max();
+Map.addLayer(maxNDVI, {min:-1, max:1}, "max NDVI");
+Map.centerObject(point, 9);
+
+print(maxNDVI);
+
+
+// Or the standard deviation over the period
+var sdNDVI = ndviCollection.select('NDVI').reduce(ee.Reducer.stdDev());
+
+Map.addLayer({
+  eeObject: sdNDVI, 
+  name: "sdNDVI"
+});
+
+print(sdNDVI);
+
+/* TO DO:
+
+ Compute an image where each pixel's value is the average NDVI 
+ observed for that pixel across the date range (June to October 2014).
+*/
+
+
+
+// Load features (vector data) summarising adm1 level regions in Spain: 
+
+var regions = ee.FeatureCollection("FAO/GAUL_SIMPLIFIED_500m/2025/level1")
+    .filter("ISO3_CODE == 'ESP'");
+
+print(regions);
+
+// Map regions.
+Map.centerObject(regions, 5);
+Map.addLayer(regions.style({
+  color: "red",
+  fillColor: '00000000' // Transparent fill
+}));
+
+
+// Compute maximum NDVI over Spain in June - July 2014:
+var addNDVI = function(image) {
+  // Convert the optical bands to surface reflectance.
+  var reflectance = image.select('SR_B.*').multiply(0.0000275).subtract(0.2);
+
+  // Calculate NDVI and add it as a new band.
+  return image.addBands(reflectance.normalizedDifference(['SR_B5', 'SR_B4']).rename('NDVI'));
+};
+
+
+var maxNDVI = ee.ImageCollection('LANDSAT/LC08/C02/T1_L2')
+  .filterBounds(regions)
+  .filterDate('2014-06-01', '2014-08-01')
+  .map(addNDVI)
+  .select("NDVI")
+  .max();
+
+print(maxNDVI);
+
+// Add to map: 
+Map.centerObject(regions, 5);
+Map.addLayer(maxNDVI, {min:0, max:1}, "NDVI");
+Map.addLayer(regions.style({
+  color: "red",
+  fillColor: '00000000' // Transparent fill
+}));
+
+
+// Clip the NDVI layer:
+maxNDVI = maxNDVI.clip(regions);
+Map.addLayer(maxNDVI, {min:0, max:1}, "NDVI_clipped");
+
+
+// Compute zonal statistics: which region had, on average, the maximum NDVI during 
+// the months of June - July 2014?
+var maxNDVI_byregion = maxNDVI.reduceRegions({
+  reducer: ee.Reducer.mean(),
+  collection: regions,
+  scale: 30
+});
+print(maxNDVI_byregion);
+
+
+// EXPORT: 
+// For computationally expensive operations, it may be more efficient 
+// to export results to e.g.,Google Drive directly.
+
+// Export selected columns as a CSV table.
+Export.table.toDrive({
+  collection: maxNDVI_byregion,
+  description: 'maxNDVI_byregion_Spain_table',
+  folder: 'GY476_GEE',
+  fileFormat: 'CSV',
+  selectors: ['GAUL1_CODE', 'GAUL1_NAME', 'mean']
+});
+
+
+// (2) We can also export images. We are going to export just for one region, 
+// to limit the size of the export.
+var galicia = regions.filter(ee.Filter.eq('GAUL1_NAME', 'Galicia'));
+var maxNDVI_Galicia = maxNDVI.clip(galicia);
+
+Export.image.toDrive({
+  image: maxNDVI_Galicia,
+  region: galicia.geometry(),
+  description: 'maxNDVI_Galicia',
+  folder: 'GY476_GEE',
+  scale: 30 
+});
+
+
+/* TO DO: 
+
+ Export the image for another region.
+ Use this code to check the values in GAUL1_NAME:
+
+ var admin1Names = regions.aggregate_array('GAUL1_NAME').distinct();
+ print('GAUL1 Names:', admin1Names);
+
+ And/or: repeat this analysis for another country using its ISO3 code.
+*/
+
+// The goal is to use Landsat 8 data to classify London 
+// into urban, vegetation and water land uses. 
+
+// -------------------------------------------------------------
+// Set a point in London
+var point = ee.Geometry.Point(-0.111, 51.516);
+
+// -------------------------------------------------------------
+// Loading a Landsat image, and display
+  // Image with smallest cloud cover in the fall of 2018
+var landsat = ee.ImageCollection('LANDSAT/LC08/C02/T1_L2')
+  .filterBounds(point)
+  .filterDate('2018-09-01', '2018-12-31')
+  .sort('CLOUD_COVER', true)
+  .first();
+  
+print(landsat);
+
+var vizParams = {bands: ['SR_B4', 'SR_B3', 'SR_B2'], min: 9000, max: 30000, gamma: 2};
+Map.centerObject(landsat, 9);
+Map.addLayer(landsat, vizParams, 'Landsat 8 natural color');
+
+// -------------------------------------------------------------
+// Collect training data
+// Use those below, or generate your own!
+var urban = ee.FeatureCollection([
+  ee.Feature(
+    ee.Geometry.MultiPoint([
+      [-0.20081748820242273, 51.56117443795211],
+      [-0.1502310261815487, 51.50687583968398],
+      [-0.12481729999517466, 51.50411831947196],
+      [-0.11284391895269419, 51.50232851226774],
+      [-0.12116949573492075, 51.51456191163638],
+      [-0.14088909641241099, 51.52553712222698],
+      [-0.11810104862188364, 51.53018943930631],
+      [-0.06594562570520601, 51.516084032061684],
+      [-0.09860961495260057, 51.50339168152654]
+    ]),
+    {"landuse": 0}
+  )
+]);
+
+var vegetation = ee.FeatureCollection([
+  ee.Feature(
+    ee.Geometry.MultiPoint([
+      [-0.1363965755544072, 51.50300433497525],
+      [-0.11687009392598924, 51.49704679745524],
+      [-0.05305497704366502, 51.49293216895477],
+      [-0.1566189150017916, 51.53217454387913],
+      [-0.03122118357971493, 51.55598265263892],
+      [-0.2635188468225702, 51.45408483023795],
+      [-0.2367396720178827, 51.52249388588785],
+      [-0.06713823158819521, 51.438036608584234]
+    ]),
+    {"landuse": 1}
+  )
+]);
+
+var water = ee.FeatureCollection([
+  ee.Feature(
+    ee.Geometry.MultiPoint([
+      [-0.16219281903422145, 51.50488009153623],
+      [-0.174638268863323, 51.508085487091655],
+      [-0.18365049115336207, 51.505895157859435],
+      [-0.1457101974402475, 51.49989140440478],
+      [-0.12295433615789886, 51.49819493898932],
+      [-0.08896538352118011, 51.5086665991034],
+      [-0.04167267417059417, 51.5086665991034],
+      [-0.023991552344422296, 51.487293308396666],
+      [0.011370691307921454, 51.502789943281314],
+      [-0.21891304587469573, 51.469866663017854],
+      [-0.25041290854559417, 51.4788480970542]
+    ]),
+    {"landuse": 2}
+  )
+]);
+        
+Map.centerObject(urban, 10);
+Map.addLayer(urban, {color: '#FF0000'}, 'Urban');
+Map.addLayer(vegetation, {color: '#6eb900'}, 'Vegetation');
+Map.addLayer(water, {color: '#127ce8'}, 'Water');   
+
+
+// Merge sample points together:
+var sample_points = urban.merge(vegetation).merge(water);
+
+print(sample_points);
+// -------------------------------------------------------------
+// Sample Landsat image at training points:
+
+// Select the bands for training
+var bands = ['SR_B1', 'SR_B2', 'SR_B3', 'SR_B4', 'SR_B5', 'SR_B6', 'SR_B7'];
+
+// Sample the input imagery to get a FeatureCollection of training data.
+var training = landsat.select(bands).sampleRegions({
+  collection: sample_points,
+  properties: ['landuse'],
+  scale: 30
+});
+
+
+// -------------------------------------------------------------
+// Train the classifier:
+// Make a Random Forest classifier and train it.
+var classifier = ee.Classifier.smileRandomForest(50).train({
+  features: training,       // FeatureCollection with points and training data
+  classProperty: 'landuse',      // Label column (0: urban, 1: vegetation, 2: water, etc.)
+  inputProperties: bands         // Spectral bands used for training
+});
+
+
+// -------------------------------------------------------------
+// Classify the image and display:
+
+var classified = landsat.select(bands).classify(classifier);
+
+var palette = [
+  'D3D3D3', // urban (0)  // grey
+  '008000' , // vegetation (1)  // green 
+  '0000FF' //  water (2) // blue
+];
+
+Map.addLayer(classified, {min: 0, max: 2, palette: palette}, 'Land Use Classification');
+
+// -------------------------------------------------------------
+// Evaluate accuracy of classified
+// Split the training data into training and validation subsets
+var withRandom = training.randomColumn('random');
+var trainingSet = withRandom.filter(ee.Filter.lt('random', 0.7));  // 70% for training
+var validationSet = withRandom.filter(ee.Filter.gte('random', 0.7));  // 30% for validation
+
+// Retrain the classifier on the training set
+var trainedClassifier = ee.Classifier.smileRandomForest(50).train({
+  features: trainingSet,
+  classProperty: 'landuse',
+  inputProperties: bands
+});
+
+// Classify the validation set
+var validated = validationSet.classify(trainedClassifier);
+
+// Compute the error matrix
+var errorMatrix = validated.errorMatrix('landuse', 'classification');
+print('Error Matrix:', errorMatrix);
+print('Overall Accuracy:', errorMatrix.accuracy());

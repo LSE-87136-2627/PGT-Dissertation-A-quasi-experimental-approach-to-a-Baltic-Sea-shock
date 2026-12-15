@@ -1,0 +1,87 @@
+#Source: https://developers.google.com/earth-engine/guides/python_install-conda#windows_5
+
+#Install anaconda and make sure the shell is configured for use if not done so already 
+
+
+#create environment in the shell:
+
+conda create --name ee
+
+#type y or n when prompted to continue or not
+
+# To activate this environment, use
+#
+#     $ conda activate ee
+#
+# To deactivate an active environment, use
+#
+#     $ conda deactivate
+
+#in the shell activate with:
+
+conda activate ee 
+
+#once in the environment install API: 
+
+conda install -c conda-forge earthengine-api
+
+#type y or n when prompted to continue or not
+
+#"one-time authentication that authorizes access to Earth Engine on behalf of your Google #account":
+
+earthengine authenticate 
+
+#followw instructions. " A URL will be provided that generates an authorization code upon #agreement. Copy the authorization code and enter it as command line input." if needed #otherwise the token may be saved automatically. 
+
+#to see the token:
+
+dir %UserProfile%\.config\earthengine\credentials
+
+#"Subsequent use of the API's ee.Initialize() command and the earthengine command line tool will look to this file to authenticate."
+
+#OR:
+
+#Source:  https://developers.google.com/earth-engine/guides/auth#python_and_command_line
+
+#run to create new credentials:
+
+ee.Authenticate(force=True) 
+
+#to run code: 
+
+python 
+
+import ee 
+
+# Initialize the Earth Engine module.
+ee.Initialize()
+
+#check True with: 
+ee.Authenticate()
+
+#if not working exit session and restart python and the environment use:
+
+exit() 
+
+python 
+
+import ee 
+
+ee.Initialize(project='midyear-machine-438016-u5')  #or your project id 
+
+#check its working using: 
+
+print(ee.String('Hello from the Earth Engine servers!').getInfo())
+print(ee.Image('NASA/NASADEM_HGT/001').bandNames().getInfo())
+
+#install pandas in the ee env: 
+
+conda install -c conda-forge pandas
+
+#Python and JS documentation available at https://developers.google.com/earth-engine/apidocs/ee-algorithms-cannyedgedetector
+
+#https://github.com/google/earthengine-api
+
+
+
+
